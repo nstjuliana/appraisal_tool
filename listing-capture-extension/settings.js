@@ -43,6 +43,14 @@ function storageSet(values) {
   return chrome.storage.sync.set(values);
 }
 
+function localStorageGet(keys) {
+  return chrome.storage.local.get(keys);
+}
+
+function localStorageSet(values) {
+  return chrome.storage.local.set(values);
+}
+
 async function getSettings() {
   const values = await storageGet(Object.values(SETTINGS_KEYS));
   return {
@@ -62,6 +70,18 @@ async function saveSettings(settings) {
   });
 }
 
+async function getAppraisalHistory() {
+  const values = await localStorageGet(["appraisalHistory"]);
+  return Array.isArray(values.appraisalHistory) ? values.appraisalHistory : [];
+}
+
+async function saveAppraisalHistoryEntry(entry) {
+  const history = await getAppraisalHistory();
+  const nextHistory = [entry, ...history].slice(0, 100);
+  await localStorageSet({ appraisalHistory: nextHistory });
+  return nextHistory;
+}
+
 function anthropicThinkingConfig(effortLevel) {
   if (!effortLevel || effortLevel === "default") {
     return {};
@@ -77,7 +97,8 @@ async function fetchAnthropicModels(apiKey) {
     method: "GET",
     headers: {
       "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01"
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
     }
   });
   const body = await response.json().catch(() => ({}));

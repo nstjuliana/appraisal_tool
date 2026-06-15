@@ -1,9 +1,16 @@
 const mainScreen = document.getElementById("mainScreen");
 const appraiseScreen = document.getElementById("appraiseScreen");
+const responseScreen = document.getElementById("responseScreen");
+const historyScreen = document.getElementById("historyScreen");
+const historyDetailScreen = document.getElementById("historyDetailScreen");
 const appraiseButton = document.getElementById("appraiseButton");
 const captureButton = document.getElementById("captureButton");
+const historyButton = document.getElementById("historyButton");
 const settingsButton = document.getElementById("settingsButton");
 const backButton = document.getElementById("backButton");
+const responseBackButton = document.getElementById("responseBackButton");
+const historyBackButton = document.getElementById("historyBackButton");
+const historyDetailBackButton = document.getElementById("historyDetailBackButton");
 const siteStatus = document.getElementById("siteStatus");
 const summary = document.getElementById("summary");
 const addressValue = document.getElementById("addressValue");
@@ -13,14 +20,25 @@ const appraiseStatus = document.getElementById("appraiseStatus");
 const metadataList = document.getElementById("metadataList");
 const imageGrid = document.getElementById("imageGrid");
 const selectedImageCount = document.getElementById("selectedImageCount");
+const toggleImagesButton = document.getElementById("toggleImagesButton");
 const apiKeyStatus = document.getElementById("apiKeyStatus");
 const modelSelect = document.getElementById("modelSelect");
 const effortLevelSelect = document.getElementById("effortLevel");
 const promptPreview = document.getElementById("promptPreview");
+const submitAppraisalButton = document.getElementById("submitAppraisalButton");
+const responseStatus = document.getElementById("responseStatus");
+const responseOutput = document.getElementById("responseOutput");
+const historyStatus = document.getElementById("historyStatus");
+const historyList = document.getElementById("historyList");
+const historyDetailStatus = document.getElementById("historyDetailStatus");
+const historyDetailOutput = document.getElementById("historyDetailOutput");
 const message = document.getElementById("message");
+const MAX_SELECTED_IMAGES = 20;
 
 let lastCapture = null;
 let selectedImageIds = new Set();
+let imageItemsById = new Map();
+let imageCheckboxesById = new Map();
 let currentSettings = null;
 
 async function getActiveTab() {
@@ -176,23 +194,36 @@ function renderMetadata(data) {
 }
 
 function updateSelectedImageCount() {
-  selectedImageCount.textContent = `${selectedImageIds.size} selected`;
+  selectedImageCount.textContent = `${selectedImageIds.size} / ${MAX_SELECTED_IMAGES} selected`;
+  toggleImagesButton.textContent = selectedImageIds.size ? "Deselect all" : "Select first 20";
+  toggleImagesButton.disabled = imageItemsById.size === 0;
 }
 
 function renderImages(images) {
   imageGrid.replaceChildren();
   selectedImageIds = new Set();
+  imageItemsById = new Map();
+  imageCheckboxesById = new Map();
   (images || []).slice(0, 48).forEach((image, index) => {
     const imageId = `${index}:${image.url}`;
-    selectedImageIds.add(imageId);
+    if (selectedImageIds.size < MAX_SELECTED_IMAGES) {
+      selectedImageIds.add(imageId);
+    }
+    imageItemsById.set(imageId, image);
     const label = document.createElement("label");
     label.className = "imageChoice";
 
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
     checkbox.checked = selectedImageIds.has(imageId);
+    imageCheckboxesById.set(imageId, checkbox);
     checkbox.addEventListener("change", () => {
       if (checkbox.checked) {
+        if (selectedImageIds.size >= MAX_SELECTED_IMAGES) {
+          checkbox.checked = false;
+          appraiseStatus.textContent = `Select up to ${MAX_SELECTED_IMAGES} photos for one Claude request.`;
+          return;
+        }
         selectedImageIds.add(imageId);
       } else {
         selectedImageIds.delete(imageId);
@@ -238,11 +269,257 @@ async function testApiKey(settings) {
 function showAppraiseScreen() {
   mainScreen.hidden = true;
   appraiseScreen.hidden = false;
+  responseScreen.hidden = true;
+  historyScreen.hidden = true;
+  historyDetailScreen.hidden = true;
 }
 
 function showMainScreen() {
   appraiseScreen.hidden = true;
+  responseScreen.hidden = true;
+  historyScreen.hidden = true;
+  historyDetailScreen.hidden = true;
   mainScreen.hidden = false;
+}
+
+function showResponseScreen() {
+  mainScreen.hidden = true;
+  appraiseScreen.hidden = true;
+  responseScreen.hidden = false;
+  historyScreen.hidden = true;
+  historyDetailScreen.hidden = true;
+}
+
+function showHistoryScreen() {
+  mainScreen.hidden = true;
+  appraiseScreen.hidden = true;
+  responseScreen.hidden = true;
+  historyScreen.hidden = false;
+  historyDetailScreen.hidden = true;
+}
+
+function showHistoryDetailScreen() {
+  mainScreen.hidden = true;
+  appraiseScreen.hidden = true;
+  responseScreen.hidden = true;
+  historyScreen.hidden = true;
+  historyDetailScreen.hidden = false;
+}
+
+function selectedImages() {
+  return [...selectedImageIds]
+    .map((imageId) => imageItemsById.get(imageId))
+    .filter(Boolean);
+}
+
+function appraisalUserText(data, images, userPrompt) {
+  const listingForPrompt = {
+    url: data.url,
+    site: data.site,
+    title: data.title,
+    details: data.details,
+    selected_images: images.map((image, index) => ({
+      number: index + 1,
+      url: image.url,
+      alt: image.alt || "",
+      width: image.width || null,
+      height: image.height || null
+    }))
+  };
+
+  return [
+    userPrompt,
+    "",
+    "Context from the captured listing JSON:",
+    JSON.stringify(listingForPrompt, null, 2)
+  ].join("\n");
+}
+
+function mediaTypeForImage(image, blob) {
+  if (blob.type) {
+    return blob.type;
+  }
+  const path = new URL(image.url).pathname.toLowerCase();
+  if (path.endsWith(".png")) {
+    return "image/png";
+  }
+  if (path.endsWith(".gif")) {
+    return "image/gif";
+  }
+  if (path.endsWith(".webp")) {
+    return "image/webp";
+  }
+  return "image/jpeg";
+}
+
+async function blobToBase64(blob) {
+  const buffer = await blob.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte);
+  });
+  return btoa(binary);
+}
+
+async function imageContentBlock(image) {
+  const response = await fetch(image.url);
+  if (!response.ok) {
+    throw new Error(`Could not fetch selected image: HTTP ${response.status}`);
+  }
+  const blob = await response.blob();
+  return {
+    type: "image",
+    source: {
+      type: "base64",
+      media_type: mediaTypeForImage(image, blob),
+      data: await blobToBase64(blob)
+    }
+  };
+}
+
+async function buildClaudeRequest(data) {
+  const images = selectedImages();
+  const content = [];
+
+  for (const image of images) {
+    content.push(await imageContentBlock(image));
+  }
+
+  content.push({
+    type: "text",
+    text: appraisalUserText(data, images, promptPreview.value)
+  });
+
+  return {
+    ...anthropicThinkingConfig(effortLevelSelect.value),
+    model: modelSelect.value,
+    max_tokens: 4096,
+    stream: true,
+    messages: [
+      {
+        role: "user",
+        content
+      }
+    ]
+  };
+}
+
+async function streamClaudeResponse(requestBody, settings) {
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": settings.apiKey,
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+    },
+    body: JSON.stringify(requestBody)
+  });
+
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    const messageText = body?.error?.message || `Anthropic API returned HTTP ${response.status}`;
+    throw new Error(messageText);
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) {
+      break;
+    }
+    buffer += decoder.decode(value, { stream: true });
+    const events = buffer.split("\n\n");
+    buffer = events.pop() || "";
+
+    events.forEach((eventText) => {
+      const dataLine = eventText.split("\n").find((line) => line.startsWith("data: "));
+      if (!dataLine) {
+        return;
+      }
+      const data = dataLine.slice(6);
+      if (data === "[DONE]") {
+        return;
+      }
+      try {
+        const event = JSON.parse(data);
+        const delta = event.delta;
+        if (delta?.type === "text_delta" && delta.text) {
+          responseOutput.textContent += delta.text;
+        } else if (event.type === "error") {
+          responseOutput.textContent += `\n\n[Error] ${event.error?.message || "Stream error"}`;
+        }
+      } catch {
+        // Ignore malformed keepalive chunks.
+      }
+    });
+  }
+}
+
+function formatDate(value) {
+  try {
+    return new Intl.DateTimeFormat(undefined, {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit"
+    }).format(new Date(value));
+  } catch {
+    return value;
+  }
+}
+
+function groupHistoryByAddress(history) {
+  return history.reduce((groups, entry) => {
+    const key = entry.address || "Unknown address";
+    if (!groups.has(key)) {
+      groups.set(key, []);
+    }
+    groups.get(key).push(entry);
+    return groups;
+  }, new Map());
+}
+
+async function renderHistory() {
+  const history = await getAppraisalHistory();
+  historyList.replaceChildren();
+  historyStatus.textContent = history.length ? `${history.length} saved appraisal${history.length === 1 ? "" : "s"}.` : "No saved appraisals yet.";
+
+  if (!history.length) {
+    const empty = document.createElement("p");
+    empty.className = "emptyState";
+    empty.textContent = "Completed Claude appraisal responses will appear here.";
+    historyList.append(empty);
+    return;
+  }
+
+  for (const [address, entries] of groupHistoryByAddress(history)) {
+    const group = document.createElement("section");
+    group.className = "historyGroup";
+
+    const title = document.createElement("h2");
+    title.textContent = address;
+    group.append(title);
+
+    entries.forEach((entry) => {
+      const button = document.createElement("button");
+      button.className = "historyItem";
+      button.type = "button";
+      button.innerHTML = `<span>${formatDate(entry.createdAt)}</span><strong>${entry.model}</strong>`;
+      button.addEventListener("click", () => {
+        historyDetailStatus.textContent = `${address} • ${formatDate(entry.createdAt)} • ${entry.model}`;
+        historyDetailOutput.textContent = entry.responseText || "";
+        showHistoryDetailScreen();
+      });
+      group.append(button);
+    });
+
+    historyList.append(group);
+  }
 }
 
 appraiseButton.addEventListener("click", async () => {
@@ -286,8 +563,71 @@ settingsButton.addEventListener("click", () => {
   chrome.runtime.openOptionsPage();
 });
 
+historyButton.addEventListener("click", async () => {
+  showHistoryScreen();
+  await renderHistory();
+});
+
 backButton.addEventListener("click", () => {
   showMainScreen();
+});
+
+responseBackButton.addEventListener("click", () => {
+  showAppraiseScreen();
+});
+
+historyBackButton.addEventListener("click", () => {
+  showMainScreen();
+});
+
+historyDetailBackButton.addEventListener("click", async () => {
+  showHistoryScreen();
+  await renderHistory();
+});
+
+submitAppraisalButton.addEventListener("click", async () => {
+  if (!lastCapture || !currentSettings) {
+    appraiseStatus.textContent = "Prepare a listing before submitting.";
+    return;
+  }
+  if (!currentSettings.apiKey) {
+    appraiseStatus.textContent = "Add an Anthropic API key in Settings first.";
+    return;
+  }
+
+  submitAppraisalButton.disabled = true;
+  responseOutput.textContent = "";
+  responseStatus.textContent = "Streaming response...";
+  showResponseScreen();
+
+  try {
+    currentSettings.model = modelSelect.value;
+    currentSettings.effortLevel = effortLevelSelect.value;
+    currentSettings.systemPrompt = promptPreview.value;
+    await saveSettings(currentSettings);
+    responseStatus.textContent = "Preparing selected images...";
+    const requestBody = await buildClaudeRequest(lastCapture);
+    responseStatus.textContent = "Streaming response...";
+    await streamClaudeResponse(requestBody, currentSettings);
+    await saveAppraisalHistoryEntry({
+      id: crypto.randomUUID(),
+      createdAt: new Date().toISOString(),
+      address: preferredAddress(lastCapture),
+      url: lastCapture.url,
+      site: lastCapture.site,
+      model: modelSelect.value,
+      effortLevel: effortLevelSelect.value,
+      prompt: promptPreview.value,
+      imageCount: selectedImages().length,
+      responseText: responseOutput.textContent
+    });
+    responseStatus.textContent = "Response complete.";
+  } catch (error) {
+    responseStatus.textContent = "Request failed.";
+    responseOutput.textContent += `${responseOutput.textContent ? "\n\n" : ""}${error.message || String(error)}`;
+  } finally {
+    submitAppraisalButton.disabled = false;
+  }
 });
 
 modelSelect.addEventListener("change", async () => {
@@ -304,6 +644,15 @@ effortLevelSelect.addEventListener("change", async () => {
   }
   currentSettings.effortLevel = effortLevelSelect.value;
   await saveSettings(currentSettings);
+});
+
+toggleImagesButton.addEventListener("click", () => {
+  const shouldSelectFirstBatch = selectedImageIds.size === 0;
+  selectedImageIds = shouldSelectFirstBatch ? new Set([...imageItemsById.keys()].slice(0, MAX_SELECTED_IMAGES)) : new Set();
+  imageCheckboxesById.forEach((checkbox, imageId) => {
+    checkbox.checked = selectedImageIds.has(imageId);
+  });
+  updateSelectedImageCount();
 });
 
 getActiveTab().then((tab) => {

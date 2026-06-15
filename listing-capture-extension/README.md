@@ -33,7 +33,7 @@ The settings page lets you:
 - Load available models into the model selector.
 - Select a model or enter a custom model ID.
 - Select a thinking effort level for supported Claude models.
-- Edit the system prompt used for renovation/appraisal workflows.
+- Edit the default prompt used for renovation/appraisal workflows.
 
 If an effort level is selected, renovation/appraisal API calls should include
 adaptive thinking and `output_config.effort`. Leaving effort as **Model
@@ -60,3 +60,12 @@ thumbnails, agent photos, logos, and MLS badges are excluded.
 
 Listing fields are read from structured page data first. Visible text is only
 used as a fallback, with small price-cut/payment amounts ignored for price.
+
+The **Appraise** flow fetches selected images inside the extension and sends
+them to Claude as base64 image blocks. Claude supports WebP images, so Zillow
+and Realtor WebP images do not need conversion before submission. The prompt
+shown in the Appraise screen is sent as the user instruction, with captured
+listing JSON appended as context.
+
+Completed appraisal responses are saved to `chrome.storage.local` and are
+available from **History** on the main popup screen, grouped by listing address.

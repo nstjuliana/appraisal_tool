@@ -101,11 +101,31 @@ button:disabled {
   margin-bottom: 9px;
 }
 
+.photoActions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+#toggleImagesButton {
+  width: auto;
+  min-height: 28px;
+  margin-top: 0;
+  padding: 0 9px;
+  font-size: 11px;
+}
+
 #selectedImageCount,
 .statusBadge {
   color: #5b6673;
   font-size: 12px;
   font-weight: 700;
+}
+
+.fieldHint {
+  margin-top: 8px;
+  color: #5b6673;
+  font-size: 11px;
 }
 
 .statusBadge[data-state="success"] {
@@ -228,4 +248,65 @@ textarea {
   margin-top: 10px;
   color: #45515f;
   font-size: 12px;
+}
+
+#submitAppraisalButton {
+  margin-top: 12px;
+}
+
+#responseOutput,
+#historyDetailOutput {
+  min-height: 360px;
+  max-height: 460px;
+  margin: 0;
+  padding: 14px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #17202a;
+  background: #fbfcfe;
+  border: 1px solid #e5ebf2;
+  border-radius: 8px;
+  font: 14px/1.62 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.historyList {
+  display: grid;
+  gap: 12px;
+}
+
+.historyGroup {
+  padding: 12px;
+  border: 1px solid #d8e0e8;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.historyGroup h2 {
+  margin-bottom: 8px;
+}
+
+.historyItem {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2px;
+  min-height: 42px;
+  text-align: left;
+}
+
+.historyItem span {
+  color: #5b6673;
+  font-size: 11px;
+}
+
+.historyItem strong {
+  font-size: 12px;
+}
+
+.emptyState {
+  padding: 12px;
+  border: 1px solid #d8e0e8;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #5b6673;
 }

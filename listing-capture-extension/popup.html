@@ -16,6 +16,7 @@
 
         <button id="appraiseButton" class="primaryButton" type="button">Appraise</button>
         <button id="captureButton" type="button">Extract JSON Listing</button>
+        <button id="historyButton" type="button">History</button>
         <button id="settingsButton" type="button">Settings</button>
 
         <section id="summary" hidden>
@@ -53,9 +54,13 @@
         <section class="panel">
           <div class="sectionHeader">
             <h2>Photos</h2>
-            <span id="selectedImageCount"></span>
+            <div class="photoActions">
+              <span id="selectedImageCount"></span>
+              <button id="toggleImagesButton" type="button">Deselect all</button>
+            </div>
           </div>
           <div id="imageGrid" class="imageGrid"></div>
+          <p class="fieldHint">Up to 20 photos can be selected for one Claude request.</p>
         </section>
 
         <section class="panel">
@@ -81,6 +86,48 @@
         <section class="panel">
           <h2>Prompt</h2>
           <textarea id="promptPreview" spellcheck="true"></textarea>
+        </section>
+
+        <button id="submitAppraisalButton" class="primaryButton" type="button">Submit appraisal request</button>
+      </section>
+
+      <section id="responseScreen" hidden>
+        <header class="screenHeader">
+          <button id="responseBackButton" class="iconButton" type="button" aria-label="Back">Back</button>
+          <div>
+            <h1>Claude Response</h1>
+            <p id="responseStatus">Streaming response...</p>
+          </div>
+        </header>
+
+        <section class="panel">
+          <pre id="responseOutput"></pre>
+        </section>
+      </section>
+
+      <section id="historyScreen" hidden>
+        <header class="screenHeader">
+          <button id="historyBackButton" class="iconButton" type="button" aria-label="Back">Back</button>
+          <div>
+            <h1>History</h1>
+            <p id="historyStatus">Previous appraisals by address.</p>
+          </div>
+        </header>
+
+        <section id="historyList" class="historyList"></section>
+      </section>
+
+      <section id="historyDetailScreen" hidden>
+        <header class="screenHeader">
+          <button id="historyDetailBackButton" class="iconButton" type="button" aria-label="Back">Back</button>
+          <div>
+            <h1>Appraisal</h1>
+            <p id="historyDetailStatus"></p>
+          </div>
+        </header>
+
+        <section class="panel">
+          <pre id="historyDetailOutput"></pre>
         </section>
       </section>
 
