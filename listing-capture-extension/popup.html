@@ -8,34 +8,85 @@
   </head>
   <body>
     <main>
-      <header>
-        <h1>Listing Capture</h1>
-        <p id="siteStatus">Open a Zillow or Realtor listing page.</p>
-      </header>
+      <section id="mainScreen">
+        <header>
+          <h1>Listing Capture</h1>
+          <p id="siteStatus">Open a Zillow or Realtor listing page.</p>
+        </header>
 
-      <button id="captureButton" type="button">Extract listing JSON</button>
-      <button id="copyImagesButton" type="button" disabled>Copy image URLs</button>
-      <button id="settingsButton" type="button">Settings</button>
+        <button id="appraiseButton" class="primaryButton" type="button">Appraise</button>
+        <button id="captureButton" type="button">Extract JSON Listing</button>
+        <button id="settingsButton" type="button">Settings</button>
 
-      <section id="summary" hidden>
-        <dl>
+        <section id="summary" hidden>
+          <dl>
+            <div>
+              <dt>Address</dt>
+              <dd id="addressValue"></dd>
+            </div>
+            <div>
+              <dt>Price</dt>
+              <dd id="priceValue"></dd>
+            </div>
+            <div>
+              <dt>Images</dt>
+              <dd id="imageCountValue"></dd>
+            </div>
+          </dl>
+        </section>
+      </section>
+
+      <section id="appraiseScreen" hidden>
+        <header class="screenHeader">
+          <button id="backButton" class="iconButton" type="button" aria-label="Back">Back</button>
           <div>
-            <dt>Address</dt>
-            <dd id="addressValue"></dd>
+            <h1>Appraise</h1>
+            <p id="appraiseStatus">Preparing listing...</p>
           </div>
-          <div>
-            <dt>Price</dt>
-            <dd id="priceValue"></dd>
+        </header>
+
+        <section class="panel">
+          <h2>Listing</h2>
+          <dl id="metadataList" class="metadataGrid"></dl>
+        </section>
+
+        <section class="panel">
+          <div class="sectionHeader">
+            <h2>Photos</h2>
+            <span id="selectedImageCount"></span>
           </div>
-          <div>
-            <dt>Images</dt>
-            <dd id="imageCountValue"></dd>
+          <div id="imageGrid" class="imageGrid"></div>
+        </section>
+
+        <section class="panel">
+          <div class="sectionHeader">
+            <h2>Claude</h2>
+            <span id="apiKeyStatus" class="statusBadge">Checking key...</span>
           </div>
-        </dl>
+
+          <label for="modelSelect">Model</label>
+          <select id="modelSelect"></select>
+
+          <label for="effortLevel">Thinking effort</label>
+          <select id="effortLevel">
+            <option value="default">Model default</option>
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="xhigh">Extra high</option>
+            <option value="max">Max</option>
+          </select>
+        </section>
+
+        <section class="panel">
+          <h2>Prompt</h2>
+          <textarea id="promptPreview" spellcheck="true"></textarea>
+        </section>
       </section>
 
       <p id="message" role="status"></p>
     </main>
+    <script src="settings.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>
