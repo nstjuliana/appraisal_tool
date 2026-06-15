@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Listing Capture</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Listing Capture</h1>
+        <p id="siteStatus">Open a Zillow or Realtor listing page.</p>
+      </header>
+
+      <button id="captureButton" type="button">Extract listing JSON</button>
+      <button id="copyImagesButton" type="button" disabled>Copy image URLs</button>
+
+      <section id="summary" hidden>
+        <dl>
+          <div>
+            <dt>Address</dt>
+            <dd id="addressValue"></dd>
+          </div>
+          <div>
+            <dt>Price</dt>
+            <dd id="priceValue"></dd>
+          </div>
+          <div>
+            <dt>Images</dt>
+            <dd id="imageCountValue"></dd>
+          </div>
+        </dl>
+      </section>
+
+      <p id="message" role="status"></p>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

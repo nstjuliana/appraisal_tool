@@ -1,0 +1,39 @@
+# Listing Capture Chrome Extension
+
+Unpacked Chrome extension for capturing listing data and image URLs from
+Realtor.com and Zillow pages you open in your normal browser.
+
+## Install
+
+1. Open `chrome://extensions`.
+2. Enable **Developer mode**.
+3. Click **Load unpacked**.
+4. Select this folder:
+
+   ```text
+   C:\Users\Noah\Documents\Zillow\listing-capture-extension
+   ```
+
+## Use
+
+1. Open a Realtor.com or Zillow listing page in Chrome.
+2. Click the **Listing Capture** extension icon.
+3. Click **Extract listing JSON**.
+4. Save the JSON file when Chrome prompts.
+
+The JSON includes normalized listing fields when found, the current page URL,
+metadata, and discovered listing image URLs. The extension does not export raw
+cookies or make separate scraping requests; it reads the page already loaded in
+your browser tab.
+
+For Realtor.com `ap.rdcpix.com` images, captured URLs are normalized to request
+the `w1280_h960` variant while preserving the existing `rd`/`od` URL flavor.
+Image entries are kept when the page provides an `alt` field, even an empty
+one, plus `width` and `height`; script-only image URLs are ignored.
+
+For Zillow `photos.zillowstatic.com/fp/` images, captured listing-photo URLs are
+normalized to `-uncropped_scaled_within_1536_1152.webp`. Suggested-home
+thumbnails, agent photos, logos, and MLS badges are excluded.
+
+Listing fields are read from structured page data first. Visible text is only
+used as a fallback, with small price-cut/payment amounts ignored for price.

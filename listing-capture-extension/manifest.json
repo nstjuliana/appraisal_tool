@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Listing Capture",
+  "description": "Capture listing data and image URLs from Zillow and Realtor.com pages you open in Chrome.",
+  "version": "0.1.0",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Capture listing"
+  },
+  "permissions": [
+    "activeTab",
+    "downloads",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://www.realtor.com/*",
+    "https://www.zillow.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.realtor.com/*",
+        "https://www.zillow.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}
