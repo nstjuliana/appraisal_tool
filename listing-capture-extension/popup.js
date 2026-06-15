@@ -20,7 +20,7 @@ const promptPreview = document.getElementById("promptPreview");
 const message = document.getElementById("message");
 
 let lastCapture = null;
-let selectedImageUrls = new Set();
+let selectedImageIds = new Set();
 let currentSettings = null;
 
 async function getActiveTab() {
@@ -176,24 +176,26 @@ function renderMetadata(data) {
 }
 
 function updateSelectedImageCount() {
-  selectedImageCount.textContent = `${selectedImageUrls.size} selected`;
+  selectedImageCount.textContent = `${selectedImageIds.size} selected`;
 }
 
 function renderImages(images) {
   imageGrid.replaceChildren();
-  selectedImageUrls = new Set((images || []).map((image) => image.url));
+  selectedImageIds = new Set();
   (images || []).slice(0, 48).forEach((image, index) => {
+    const imageId = `${index}:${image.url}`;
+    selectedImageIds.add(imageId);
     const label = document.createElement("label");
     label.className = "imageChoice";
 
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
-    checkbox.checked = selectedImageUrls.has(image.url);
+    checkbox.checked = selectedImageIds.has(imageId);
     checkbox.addEventListener("change", () => {
       if (checkbox.checked) {
-        selectedImageUrls.add(image.url);
+        selectedImageIds.add(imageId);
       } else {
-        selectedImageUrls.delete(image.url);
+        selectedImageIds.delete(imageId);
       }
       updateSelectedImageCount();
     });
