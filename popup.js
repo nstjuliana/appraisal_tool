@@ -33,7 +33,7 @@ const historyList = document.getElementById("historyList");
 const historyDetailStatus = document.getElementById("historyDetailStatus");
 const historyDetailOutput = document.getElementById("historyDetailOutput");
 const message = document.getElementById("message");
-const MAX_SELECTED_IMAGES = 20;
+const MAX_SELECTED_IMAGES = 100;
 
 let lastCapture = null;
 let selectedImageIds = new Set();
@@ -195,7 +195,7 @@ function renderMetadata(data) {
 
 function updateSelectedImageCount() {
   selectedImageCount.textContent = `${selectedImageIds.size} / ${MAX_SELECTED_IMAGES} selected`;
-  toggleImagesButton.textContent = selectedImageIds.size ? "Deselect all" : "Select first 20";
+  toggleImagesButton.textContent = selectedImageIds.size ? "Deselect all" : `Select first ${MAX_SELECTED_IMAGES}`;
   toggleImagesButton.disabled = imageItemsById.size === 0;
 }
 
