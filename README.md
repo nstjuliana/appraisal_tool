@@ -1,83 +1,71 @@
-# Listing Scraper CLI
+# Listing Capture Chrome Extension
 
-Small Python CLI for ingesting a text file of real-estate listing URLs and
-extracting public listing metadata plus image URLs/files.
+Unpacked Chrome extension for capturing listing data and image URLs from
+Realtor.com and Zillow pages you open in your normal browser.
 
-## Usage
+## Install
 
-```powershell
-python scrape_listings.py links.txt
-```
+1. Open `chrome://extensions`.
+2. Enable **Developer mode**.
+3. Click **Load unpacked**.
+4. Select this folder:
 
-Useful options:
+   ```text
+   C:\Users\Noah\Documents\Zillow
+   ```
 
-```powershell
-python scrape_listings.py links.txt --no-download-images
-python scrape_listings.py links.txt --output scraped_listings --max-images 25 --delay 3
-python scrape_listings.py links.txt --fetcher selenium --browser chrome --no-download-images
-```
+## Use
 
-The Selenium fetcher renders pages in Chrome or Edge before parsing:
+1. Open a Realtor.com or Zillow listing page in Chrome.
+2. Click the **Listing Capture** extension icon.
+3. Click **Extract listing JSON**.
+4. Save the JSON file when Chrome prompts.
 
-```powershell
-python scrape_listings.py links.txt --fetcher selenium --browser chrome --headed
-```
+## Claude settings
 
-Headless mode is the default. Use `--headed` if you want to watch the browser
-and manually inspect a challenge page. The scraper still records CAPTCHA,
-bot-management, and rate-limit responses as `blocked`.
+Open **Settings** from the extension popup, or use the extension details page in
+`chrome://extensions`.
 
-To reuse browser session state without exporting raw cookies, launch Selenium
-with a persistent profile directory:
+The settings page lets you:
 
-```powershell
-python scrape_listings.py links.txt --fetcher selenium --browser chrome --headed --user-data-dir .\selenium-chrome-profile
-```
+- Save an Anthropic API key.
+- Test the key by calling Anthropic's Models API.
+- Load available models into the model selector.
+- Select a model or enter a custom model ID.
+- Select a thinking effort level for supported Claude models.
+- Edit the default prompt used for renovation/appraisal workflows.
 
-You can also point at an existing Chrome profile, but Chrome must be closed and
-that gives Selenium access to the signed-in browser session:
+If an effort level is selected, renovation/appraisal API calls should include
+adaptive thinking and `output_config.effort`. Leaving effort as **Model
+default** omits those fields and lets Anthropic choose the default for the
+selected model.
 
-```powershell
-python scrape_listings.py links.txt --fetcher selenium --browser chrome --headed --user-data-dir "$env:LOCALAPPDATA\Google\Chrome\User Data" --profile-directory Default
-```
+The API key is stored with `chrome.storage.sync`, which is convenient for a
+local extension but not a hardened secret store. Do not share exported browser
+profiles or extension storage.
 
-The input file should contain one URL per line. Blank lines and lines starting
-with `#` are ignored.
+The JSON includes normalized listing fields when found, the current page URL,
+metadata, and discovered listing image URLs. The extension does not export raw
+cookies or make separate scraping requests; it reads the page already loaded in
+your browser tab.
 
-## Chrome extension
+For Realtor.com `ap.rdcpix.com` images, captured URLs are normalized to request
+the `w1280_h960` variant while preserving the existing `rd`/`od` URL flavor.
+Image entries are kept when the page provides an `alt` field, even an empty
+one, plus `width` and `height`; script-only image URLs are ignored.
 
-This repo also includes an unpacked Chrome extension at
-`listing-capture-extension/`. It captures listing data and image URLs from a
-Zillow or Realtor.com page already open in your normal Chrome browser, then
-downloads a JSON file. The extension also has a settings page for Anthropic
-Claude API configuration, including API key testing, model selection, and a
-custom system prompt. It also stores a thinking effort preference for supported
-Claude models.
+For Zillow `photos.zillowstatic.com/fp/` images, captured listing-photo URLs are
+normalized to `-uncropped_scaled_within_1536_1152.webp`. Suggested-home
+thumbnails, agent photos, logos, and MLS badges are excluded.
 
-Install it from `chrome://extensions` with **Developer mode** enabled, using
-**Load unpacked** and selecting:
+Listing fields are read from structured page data first. Visible text is only
+used as a fallback, with small price-cut/payment amounts ignored for price.
 
-```text
-C:\Users\Noah\Documents\Zillow\listing-capture-extension
-```
+The **Appraise** flow fetches selected images inside the extension and sends
+them to Claude as base64 image blocks. Claude supports WebP images, so Zillow
+and Realtor WebP images do not need conversion before submission. The prompt
+shown in the Appraise screen is sent as the user instruction, with captured
+listing JSON appended as context.
 
-## Output
-
-The default output directory is `scraped_listings`.
-
-- `index.json`: batch-level result summary.
-- `<listing-slug>/metadata.json`: extracted details and scrape status for each URL.
-- `<listing-slug>/images/`: downloaded listing images, when accessible.
-
-Each listing result has a `status`:
-
-- `ok`: page was fetched and parsed.
-- `blocked`: site returned an authentication, rate-limit, CAPTCHA, or bot-detection response.
-- `error`: network or parsing failure before a normal page response.
-
-## Notes
-
-Zillow and Realtor.com commonly block direct scripted access with HTTP `403`,
-`429`, login, JavaScript, or CAPTCHA pages. This tool records those outcomes
-rather than attempting to bypass access controls. For reliable production use,
-prefer an approved listing-data provider, partner feed, or site-sanctioned API.
+Completed appraisal responses are saved to `chrome.storage.local` and are
+available from **History** on the main popup screen, grouped by listing address.
