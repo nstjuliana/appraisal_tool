@@ -49,7 +49,10 @@ with `#` are ignored.
 This repo also includes an unpacked Chrome extension at
 `listing-capture-extension/`. It captures listing data and image URLs from a
 Zillow or Realtor.com page already open in your normal Chrome browser, then
-downloads a JSON file.
+downloads a JSON file. The extension also has a settings page for Anthropic
+Claude API configuration, including API key testing, model selection, and a
+custom system prompt. It also stores a thinking effort preference for supported
+Claude models.
 
 Install it from `chrome://extensions` with **Developer mode** enabled, using
 **Load unpacked** and selecting:

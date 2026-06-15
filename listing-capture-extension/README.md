@@ -21,6 +21,29 @@ Realtor.com and Zillow pages you open in your normal browser.
 3. Click **Extract listing JSON**.
 4. Save the JSON file when Chrome prompts.
 
+## Claude settings
+
+Open **Settings** from the extension popup, or use the extension details page in
+`chrome://extensions`.
+
+The settings page lets you:
+
+- Save an Anthropic API key.
+- Test the key by calling Anthropic's Models API.
+- Load available models into the model selector.
+- Select a model or enter a custom model ID.
+- Select a thinking effort level for supported Claude models.
+- Edit the system prompt used for renovation/appraisal workflows.
+
+If an effort level is selected, renovation/appraisal API calls should include
+adaptive thinking and `output_config.effort`. Leaving effort as **Model
+default** omits those fields and lets Anthropic choose the default for the
+selected model.
+
+The API key is stored with `chrome.storage.sync`, which is convenient for a
+local extension but not a hardened secret store. Do not share exported browser
+profiles or extension storage.
+
 The JSON includes normalized listing fields when found, the current page URL,
 metadata, and discovered listing image URLs. The extension does not export raw
 cookies or make separate scraping requests; it reads the page already loaded in

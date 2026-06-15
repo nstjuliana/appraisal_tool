@@ -1,5 +1,6 @@
 const captureButton = document.getElementById("captureButton");
 const copyImagesButton = document.getElementById("copyImagesButton");
+const settingsButton = document.getElementById("settingsButton");
 const siteStatus = document.getElementById("siteStatus");
 const summary = document.getElementById("summary");
 const addressValue = document.getElementById("addressValue");
@@ -109,6 +110,10 @@ copyImagesButton.addEventListener("click", async () => {
   const urls = lastCapture.images.map((image) => image.url).join("\n");
   await navigator.clipboard.writeText(urls);
   message.textContent = "Image URLs copied.";
+});
+
+settingsButton.addEventListener("click", () => {
+  chrome.runtime.openOptionsPage();
 });
 
 getActiveTab().then((tab) => {

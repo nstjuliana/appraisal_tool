@@ -1,0 +1,139 @@
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: #17202a;
+  background: #f7f9fb;
+  font: 14px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+main {
+  width: min(860px, calc(100vw - 32px));
+  margin: 32px auto;
+}
+
+header {
+  margin-bottom: 22px;
+}
+
+h1 {
+  margin: 0 0 6px;
+  font-size: 24px;
+}
+
+p {
+  margin: 0;
+  color: #5b6673;
+}
+
+.fieldHelp {
+  margin-top: 8px;
+  font-size: 12px;
+}
+
+.fieldStatus {
+  min-height: 18px;
+  margin-top: 10px;
+  font-size: 12px;
+}
+
+.fieldStatus[data-state="success"] {
+  color: #116329;
+}
+
+.fieldStatus[data-state="error"] {
+  color: #b42318;
+}
+
+.fieldStatus[data-state="pending"] {
+  color: #45515f;
+}
+
+section {
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px solid #d8e0e8;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+label {
+  display: block;
+  margin-bottom: 7px;
+  font-weight: 700;
+}
+
+.secondaryLabel {
+  margin-top: 14px;
+  color: #45515f;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  border: 1px solid #b9c4d0;
+  border-radius: 6px;
+  color: #17202a;
+  background: #ffffff;
+  font: inherit;
+}
+
+input,
+select {
+  height: 38px;
+  padding: 0 10px;
+}
+
+textarea {
+  min-height: 260px;
+  padding: 10px;
+  resize: vertical;
+}
+
+.inlineControl {
+  display: grid;
+  grid-template-columns: 1fr 76px;
+  gap: 8px;
+}
+
+.actions,
+footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid #b9c4d0;
+  border-radius: 6px;
+  color: #17202a;
+  background: #ffffff;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+#saveButton,
+#testKeyButton {
+  border-color: #0b6bcb;
+  color: #ffffff;
+  background: #0b6bcb;
+}
+
+button:disabled {
+  color: #8a95a3;
+  background: #e8edf2;
+  cursor: not-allowed;
+}
+
+#status {
+  min-height: 20px;
+}

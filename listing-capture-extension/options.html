@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Listing Capture Settings</title>
+    <link rel="stylesheet" href="options.css">
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Listing Capture Settings</h1>
+        <p>Configure Claude for AI-powered appraisal workflows.</p>
+      </header>
+
+      <section>
+        <label for="apiKey">Anthropic API key</label>
+        <div class="inlineControl">
+          <input id="apiKey" type="password" autocomplete="off" placeholder="sk-ant-api03-...">
+          <button id="toggleKeyButton" type="button">Show</button>
+        </div>
+        <div class="actions">
+          <button id="testKeyButton" type="button">Test key</button>
+          <button id="loadModelsButton" type="button">Load models</button>
+        </div>
+        <p id="apiKeyStatus" class="fieldStatus" role="status"></p>
+      </section>
+
+      <section>
+        <label for="modelSelect">Model</label>
+        <select id="modelSelect"></select>
+        <label class="secondaryLabel" for="customModel">Custom model ID</label>
+        <input id="customModel" type="text" placeholder="Optional model ID">
+      </section>
+
+      <section>
+        <label for="effortLevel">Thinking effort</label>
+        <select id="effortLevel">
+          <option value="default">Model default</option>
+          <option value="low">Low</option>
+          <option value="medium">Medium</option>
+          <option value="high">High</option>
+          <option value="xhigh">Extra high</option>
+          <option value="max">Max</option>
+        </select>
+        <p class="fieldHelp">Used with adaptive thinking on supported Claude models. Higher effort can improve reasoning but may increase latency and cost.</p>
+      </section>
+
+      <section>
+        <label for="systemPrompt">System prompt</label>
+        <textarea id="systemPrompt" spellcheck="true"></textarea>
+      </section>
+
+      <footer>
+        <button id="saveButton" type="button">Save settings</button>
+        <button id="resetPromptButton" type="button">Reset prompt</button>
+        <p id="status" role="status"></p>
+      </footer>
+    </main>
+    <script src="settings.js"></script>
+    <script src="options.js"></script>
+  </body>
+</html>

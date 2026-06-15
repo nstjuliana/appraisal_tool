@@ -7,12 +7,15 @@
     "default_popup": "popup.html",
     "default_title": "Capture listing"
   },
+  "options_page": "options.html",
   "permissions": [
     "activeTab",
     "downloads",
-    "scripting"
+    "scripting",
+    "storage"
   ],
   "host_permissions": [
+    "https://api.anthropic.com/*",
     "https://www.realtor.com/*",
     "https://www.zillow.com/*"
   ],
