@@ -484,7 +484,7 @@ function buildClaudeRequest(messages, settings) {
   };
 }
 
-async function streamClaudeResponse(requestBody, settings, outputElement = responseOutput) {
+async function streamClaudeResponse(requestBody, settings, outputElement) {
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -531,10 +531,12 @@ async function streamClaudeResponse(requestBody, settings, outputElement = respo
         if (delta?.type === "text_delta" && delta.text) {
           generatedText += delta.text;
           outputElement.textContent += delta.text;
+          responseOutput.scrollTop = responseOutput.scrollHeight;
         } else if (event.type === "error") {
           const errorText = `\n\n[Error] ${event.error?.message || "Stream error"}`;
           generatedText += errorText;
           outputElement.textContent += errorText;
+          responseOutput.scrollTop = responseOutput.scrollHeight;
         }
       } catch {
         // Ignore malformed keepalive chunks.
@@ -580,15 +582,38 @@ function sessionSettingsFromEntry(entry, apiKey = "") {
 }
 
 function renderChatTranscript(session) {
-  const parts = [];
+  responseOutput.replaceChildren();
   if (session.responseText) {
-    parts.push(session.responseText);
+    appendChatBubble("assistant", session.responseText);
   }
   (session.chatTurns || []).forEach((turn) => {
-    parts.push(`You:\n${turn.user}`);
-    parts.push(`Claude:\n${turn.assistant}`);
+    appendChatBubble("user", turn.user);
+    appendChatBubble("assistant", turn.assistant);
   });
-  responseOutput.textContent = parts.join("\n\n");
+}
+
+function appendChatBubble(role, text = "") {
+  const wrapper = document.createElement("article");
+  wrapper.className = `chatBubble ${role === "user" ? "userBubble" : "assistantBubble"}`;
+
+  const label = document.createElement("div");
+  label.className = "chatRole";
+  label.textContent = role === "user" ? "You" : "Claude";
+
+  const body = document.createElement("div");
+  body.className = "chatText";
+  body.textContent = text;
+
+  wrapper.append(label, body);
+  responseOutput.append(wrapper);
+  responseOutput.scrollTop = responseOutput.scrollHeight;
+  return body;
+}
+
+function appendSystemBubble(text) {
+  const body = appendChatBubble("assistant", text);
+  body.parentElement.classList.add("systemBubble");
+  return body;
 }
 
 async function createActiveSessionFromHistory(entry) {
@@ -672,7 +697,8 @@ async function renderHistory() {
       button.addEventListener("click", async () => {
         responseBackTarget = "history";
         responseStatus.textContent = `${address} • ${formatDate(entry.createdAt)} • ${entry.model}`;
-        responseOutput.textContent = "Loading saved conversation...";
+        responseOutput.replaceChildren();
+        appendSystemBubble("Loading saved conversation...");
         showHistoryDetailScreen();
         try {
           activeChatSession = await createActiveSessionFromHistory(entry);
@@ -783,7 +809,8 @@ chatForm.addEventListener("submit", async (event) => {
   sendChatButton.disabled = true;
   chatInput.disabled = true;
   chatInput.value = "";
-  responseOutput.textContent += `${responseOutput.textContent ? "\n\n" : ""}You:\n${question}\n\nClaude:\n`;
+  appendChatBubble("user", question);
+  const assistantBubble = appendChatBubble("assistant", "");
   responseStatus.textContent = "Streaming follow-up...";
 
   try {
@@ -795,14 +822,14 @@ chatForm.addEventListener("submit", async (event) => {
 
     activeChatSession.messages.push({ role: "user", content: question });
     const requestBody = buildClaudeRequest(activeChatSession.messages, activeChatSession.settings);
-    const assistantText = await streamClaudeResponse(requestBody, activeChatSession.settings);
+    const assistantText = await streamClaudeResponse(requestBody, activeChatSession.settings, assistantBubble);
     activeChatSession.messages.push({ role: "assistant", content: assistantText });
     activeChatSession.chatTurns.push({ user: question, assistant: assistantText, createdAt: new Date().toISOString() });
     await persistActiveChatSession();
     responseStatus.textContent = "Follow-up complete.";
   } catch (error) {
     responseStatus.textContent = "Follow-up failed.";
-    responseOutput.textContent += `${responseOutput.textContent.endsWith("\n") ? "" : "\n"}${error.message || String(error)}`;
+    assistantBubble.textContent += `${assistantBubble.textContent ? "\n" : ""}${error.message || String(error)}`;
     activeChatSession.messages.pop();
   } finally {
     chatInput.disabled = false;
@@ -832,7 +859,7 @@ submitAppraisalButton.addEventListener("click", async () => {
 
   submitAppraisalButton.disabled = true;
   responseBackTarget = "appraise";
-  responseOutput.textContent = "";
+  responseOutput.replaceChildren();
   responseStatus.textContent = "Streaming response...";
   showResponseScreen();
 
@@ -846,7 +873,8 @@ submitAppraisalButton.addEventListener("click", async () => {
     const messages = [{ role: "user", content: initial.content }];
     const requestBody = buildClaudeRequest(messages, currentSettings);
     responseStatus.textContent = "Streaming response...";
-    const assistantText = await streamClaudeResponse(requestBody, currentSettings);
+    const assistantBubble = appendChatBubble("assistant", "");
+    const assistantText = await streamClaudeResponse(requestBody, currentSettings, assistantBubble);
     const historyEntry = {
       id: crypto.randomUUID(),
       createdAt: new Date().toISOString(),
@@ -881,7 +909,7 @@ submitAppraisalButton.addEventListener("click", async () => {
     responseStatus.textContent = "Response complete.";
   } catch (error) {
     responseStatus.textContent = "Request failed.";
-    responseOutput.textContent += `${responseOutput.textContent ? "\n\n" : ""}${error.message || String(error)}`;
+    appendSystemBubble(error.message || String(error));
   } finally {
     submitAppraisalButton.disabled = false;
   }

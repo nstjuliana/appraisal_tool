@@ -101,13 +101,15 @@
         </header>
 
         <section class="panel">
-          <pre id="responseOutput"></pre>
+          <div id="responseOutput" class="chatTranscript"></div>
         </section>
 
         <form id="chatForm" class="chatForm">
           <label for="chatInput">Follow-up</label>
-          <textarea id="chatInput" placeholder="Ask a follow-up question about this appraisal, listing, or selected photos."></textarea>
-          <button id="sendChatButton" class="primaryButton" type="submit">Send follow-up</button>
+          <div class="chatComposer">
+            <textarea id="chatInput" placeholder="Ask about this appraisal, listing, or selected photos."></textarea>
+            <button id="sendChatButton" class="primaryButton" type="submit" aria-label="Send follow-up">Send</button>
+          </div>
         </form>
       </section>
 
