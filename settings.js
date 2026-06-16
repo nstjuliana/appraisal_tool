@@ -5,6 +5,7 @@ const SETTINGS_KEYS = {
   downscaleImages: "downscaleImages",
   downscaleWidth: "downscaleWidth",
   downscaleHeight: "downscaleHeight",
+  chatFont: "chatFont",
   systemPrompt: "anthropicSystemPrompt"
 };
 
@@ -13,6 +14,40 @@ const DEFAULT_EFFORT_LEVEL = "default";
 const DEFAULT_DOWNSCALE_IMAGES = false;
 const DEFAULT_DOWNSCALE_WIDTH = 800;
 const DEFAULT_DOWNSCALE_HEIGHT = 600;
+const DEFAULT_CHAT_FONT = "system";
+
+const CHAT_FONT_OPTIONS = [
+  {
+    id: "system",
+    label: "System UI",
+    css: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+  },
+  {
+    id: "inter",
+    label: "Inter-style Sans",
+    css: '"Inter", "Segoe UI", Roboto, Arial, sans-serif'
+  },
+  {
+    id: "arial",
+    label: "Arial",
+    css: 'Arial, "Helvetica Neue", sans-serif'
+  },
+  {
+    id: "verdana",
+    label: "Verdana",
+    css: 'Verdana, Geneva, sans-serif'
+  },
+  {
+    id: "georgia",
+    label: "Georgia",
+    css: 'Georgia, "Times New Roman", serif'
+  },
+  {
+    id: "monospace",
+    label: "Monospace",
+    css: '"Cascadia Mono", "Consolas", "Courier New", monospace'
+  }
+];
 
 const FALLBACK_MODELS = [
   { id: "claude-opus-4-8", display_name: "Claude Opus 4.8" },
@@ -41,6 +76,10 @@ function effectiveSystemPrompt(savedPrompt) {
   return savedPrompt;
 }
 
+function effectiveChatFont(savedFont) {
+  return CHAT_FONT_OPTIONS.some((font) => font.id === savedFont) ? savedFont : DEFAULT_CHAT_FONT;
+}
+
 function storageGet(keys) {
   return chrome.storage.sync.get(keys);
 }
@@ -66,6 +105,7 @@ async function getSettings() {
     downscaleImages: values[SETTINGS_KEYS.downscaleImages] ?? DEFAULT_DOWNSCALE_IMAGES,
     downscaleWidth: values[SETTINGS_KEYS.downscaleWidth] || DEFAULT_DOWNSCALE_WIDTH,
     downscaleHeight: values[SETTINGS_KEYS.downscaleHeight] || DEFAULT_DOWNSCALE_HEIGHT,
+    chatFont: effectiveChatFont(values[SETTINGS_KEYS.chatFont]),
     systemPrompt: effectiveSystemPrompt(values[SETTINGS_KEYS.systemPrompt])
   };
 }
@@ -78,6 +118,7 @@ async function saveSettings(settings) {
     [SETTINGS_KEYS.downscaleImages]: Boolean(settings.downscaleImages),
     [SETTINGS_KEYS.downscaleWidth]: Number(settings.downscaleWidth) || DEFAULT_DOWNSCALE_WIDTH,
     [SETTINGS_KEYS.downscaleHeight]: Number(settings.downscaleHeight) || DEFAULT_DOWNSCALE_HEIGHT,
+    [SETTINGS_KEYS.chatFont]: effectiveChatFont(settings.chatFont),
     [SETTINGS_KEYS.systemPrompt]: effectiveSystemPrompt(settings.systemPrompt)
   });
 }

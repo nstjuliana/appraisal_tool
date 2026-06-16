@@ -122,6 +122,16 @@ function populateModels(models, selectedModel) {
   modelSelect.value = selectedModel || DEFAULT_MODEL;
 }
 
+function chatFontFamily(fontId) {
+  return CHAT_FONT_OPTIONS.find((font) => font.id === effectiveChatFont(fontId)).css;
+}
+
+function applyChatFont(fontId) {
+  const family = chatFontFamily(fontId);
+  responseOutput.style.setProperty("--chat-font-family", family);
+  historyDetailOutput.style.setProperty("--chat-font-family", family);
+}
+
 async function sendCaptureMessage(tab) {
   try {
     return await chrome.tabs.sendMessage(tab.id, { type: "CAPTURE_LISTING" });
@@ -577,7 +587,8 @@ function sessionSettingsFromEntry(entry, apiKey = "") {
     effortLevel: entry.effortLevel || DEFAULT_EFFORT_LEVEL,
     downscaleImages: Boolean(entry.downscaleImages),
     downscaleWidth: entry.downscaleWidth || DEFAULT_DOWNSCALE_WIDTH,
-    downscaleHeight: entry.downscaleHeight || DEFAULT_DOWNSCALE_HEIGHT
+    downscaleHeight: entry.downscaleHeight || DEFAULT_DOWNSCALE_HEIGHT,
+    chatFont: entry.chatFont || DEFAULT_CHAT_FONT
   };
 }
 
@@ -618,7 +629,9 @@ function appendSystemBubble(text) {
 
 async function createActiveSessionFromHistory(entry) {
   const settings = await getSettings();
+  applyChatFont(settings.chatFont);
   const sessionSettings = sessionSettingsFromEntry(entry, settings.apiKey);
+  sessionSettings.chatFont = settings.chatFont;
   const session = {
     id: entry.id,
     address: entry.address,
@@ -664,6 +677,7 @@ async function persistActiveChatSession() {
     chatTurns: activeChatSession.chatTurns,
     listingData: activeChatSession.listingData,
     selectedImages: activeChatSession.selectedImages,
+    chatFont: activeChatSession.settings.chatFont,
     prompt: activeChatSession.prompt
   });
 }
@@ -703,10 +717,12 @@ async function renderHistory() {
         try {
           activeChatSession = await createActiveSessionFromHistory(entry);
         } catch (error) {
+          const latestSettings = await getSettings();
+          applyChatFont(latestSettings.chatFont);
           activeChatSession = {
             id: entry.id,
             address: entry.address,
-            settings: sessionSettingsFromEntry(entry, (await getSettings()).apiKey),
+            settings: { ...sessionSettingsFromEntry(entry, latestSettings.apiKey), chatFont: latestSettings.chatFont },
             listingData: entry.listingData || null,
             selectedImages: [],
             prompt: entry.prompt || "",
@@ -744,6 +760,7 @@ appraiseButton.addEventListener("click", async () => {
   try {
     const [data, settings] = await Promise.all([captureListingFromActiveTab(), getSettings()]);
     currentSettings = settings;
+    applyChatFont(settings.chatFont);
     renderMetadata(data);
     renderImages(data.images || []);
     populateModels(FALLBACK_MODELS, settings.model);
@@ -816,6 +833,8 @@ chatForm.addEventListener("submit", async (event) => {
   try {
     const latestSettings = await getSettings();
     activeChatSession.settings.apiKey = latestSettings.apiKey;
+    activeChatSession.settings.chatFont = latestSettings.chatFont;
+    applyChatFont(latestSettings.chatFont);
     if (!activeChatSession.settings.apiKey) {
       throw new Error("Add an Anthropic API key in Settings first.");
     }
@@ -867,6 +886,7 @@ submitAppraisalButton.addEventListener("click", async () => {
     currentSettings.model = modelSelect.value;
     currentSettings.effortLevel = effortLevelSelect.value;
     currentSettings.systemPrompt = promptPreview.value;
+    applyChatFont(currentSettings.chatFont);
     await saveSettings(currentSettings);
     responseStatus.textContent = "Preparing selected images...";
     const initial = await buildInitialUserContent(lastCapture, currentSettings, promptPreview.value);
@@ -890,6 +910,7 @@ submitAppraisalButton.addEventListener("click", async () => {
       downscaleImages: currentSettings.downscaleImages,
       downscaleWidth: currentSettings.downscaleWidth,
       downscaleHeight: currentSettings.downscaleHeight,
+      chatFont: currentSettings.chatFont,
       responseText: assistantText,
       chatTurns: []
     };
@@ -944,4 +965,8 @@ getActiveTab().then((tab) => {
   if (tab && isSupportedUrl(tab.url)) {
     siteStatus.textContent = new URL(tab.url).hostname;
   }
+});
+
+getSettings().then((settings) => {
+  applyChatFont(settings.chatFont);
 });

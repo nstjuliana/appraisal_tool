@@ -6,6 +6,7 @@ const apiKeyStatus = document.getElementById("apiKeyStatus");
 const modelSelect = document.getElementById("modelSelect");
 const customModelInput = document.getElementById("customModel");
 const effortLevelSelect = document.getElementById("effortLevel");
+const chatFontSelect = document.getElementById("chatFont");
 const downscaleImagesInput = document.getElementById("downscaleImages");
 const downscaleWidthInput = document.getElementById("downscaleWidth");
 const downscaleHeightInput = document.getElementById("downscaleHeight");
@@ -71,6 +72,17 @@ function selectedModel() {
   return customModelInput.value.trim() || modelSelect.value || DEFAULT_MODEL;
 }
 
+function populateChatFonts(selectedFont) {
+  chatFontSelect.replaceChildren();
+  CHAT_FONT_OPTIONS.forEach((font) => {
+    const option = document.createElement("option");
+    option.value = font.id;
+    option.textContent = font.label;
+    chatFontSelect.append(option);
+  });
+  chatFontSelect.value = effectiveChatFont(selectedFont);
+}
+
 function updateDownscaleInputs() {
   const enabled = downscaleImagesInput.checked;
   downscaleWidthInput.disabled = !enabled;
@@ -82,6 +94,7 @@ async function saveFromForm() {
     apiKey: apiKeyInput.value.trim(),
     model: selectedModel(),
     effortLevel: effortLevelSelect.value,
+    chatFont: chatFontSelect.value,
     downscaleImages: downscaleImagesInput.checked,
     downscaleWidth: downscaleWidthInput.valueAsNumber || DEFAULT_DOWNSCALE_WIDTH,
     downscaleHeight: downscaleHeightInput.valueAsNumber || DEFAULT_DOWNSCALE_HEIGHT,
@@ -166,6 +179,7 @@ getSettings().then((settings) => {
   apiKeyInput.value = settings.apiKey;
   systemPromptInput.value = settings.systemPrompt;
   effortLevelSelect.value = settings.effortLevel || DEFAULT_EFFORT_LEVEL;
+  populateChatFonts(settings.chatFont);
   downscaleImagesInput.checked = settings.downscaleImages;
   downscaleWidthInput.value = settings.downscaleWidth || DEFAULT_DOWNSCALE_WIDTH;
   downscaleHeightInput.value = settings.downscaleHeight || DEFAULT_DOWNSCALE_HEIGHT;
