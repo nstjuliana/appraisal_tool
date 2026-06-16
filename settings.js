@@ -2,11 +2,17 @@ const SETTINGS_KEYS = {
   apiKey: "anthropicApiKey",
   model: "anthropicModel",
   effortLevel: "anthropicEffortLevel",
+  downscaleImages: "downscaleImages",
+  downscaleWidth: "downscaleWidth",
+  downscaleHeight: "downscaleHeight",
   systemPrompt: "anthropicSystemPrompt"
 };
 
 const DEFAULT_MODEL = "claude-opus-4-8";
 const DEFAULT_EFFORT_LEVEL = "default";
+const DEFAULT_DOWNSCALE_IMAGES = false;
+const DEFAULT_DOWNSCALE_WIDTH = 800;
+const DEFAULT_DOWNSCALE_HEIGHT = 600;
 
 const FALLBACK_MODELS = [
   { id: "claude-opus-4-8", display_name: "Claude Opus 4.8" },
@@ -57,6 +63,9 @@ async function getSettings() {
     apiKey: values[SETTINGS_KEYS.apiKey] || "",
     model: values[SETTINGS_KEYS.model] || DEFAULT_MODEL,
     effortLevel: values[SETTINGS_KEYS.effortLevel] || DEFAULT_EFFORT_LEVEL,
+    downscaleImages: values[SETTINGS_KEYS.downscaleImages] ?? DEFAULT_DOWNSCALE_IMAGES,
+    downscaleWidth: values[SETTINGS_KEYS.downscaleWidth] || DEFAULT_DOWNSCALE_WIDTH,
+    downscaleHeight: values[SETTINGS_KEYS.downscaleHeight] || DEFAULT_DOWNSCALE_HEIGHT,
     systemPrompt: effectiveSystemPrompt(values[SETTINGS_KEYS.systemPrompt])
   };
 }
@@ -66,6 +75,9 @@ async function saveSettings(settings) {
     [SETTINGS_KEYS.apiKey]: settings.apiKey || "",
     [SETTINGS_KEYS.model]: settings.model || DEFAULT_MODEL,
     [SETTINGS_KEYS.effortLevel]: settings.effortLevel || DEFAULT_EFFORT_LEVEL,
+    [SETTINGS_KEYS.downscaleImages]: Boolean(settings.downscaleImages),
+    [SETTINGS_KEYS.downscaleWidth]: Number(settings.downscaleWidth) || DEFAULT_DOWNSCALE_WIDTH,
+    [SETTINGS_KEYS.downscaleHeight]: Number(settings.downscaleHeight) || DEFAULT_DOWNSCALE_HEIGHT,
     [SETTINGS_KEYS.systemPrompt]: effectiveSystemPrompt(settings.systemPrompt)
   });
 }

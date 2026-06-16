@@ -322,8 +322,13 @@ function appraisalUserText(data, images, userPrompt) {
       number: index + 1,
       url: image.url,
       alt: image.alt || "",
-      width: image.width || null,
-      height: image.height || null
+      original_width: image.original_width || image.width || null,
+      original_height: image.original_height || image.height || null,
+      sent_width: image.sent_width || image.width || null,
+      sent_height: image.sent_height || image.height || null,
+      sent_media_type: image.sent_media_type || null,
+      sent_bytes: image.sent_bytes || null,
+      downscaled: Boolean(image.downscaled)
     }))
   };
 
@@ -362,33 +367,104 @@ async function blobToBase64(blob) {
   return btoa(binary);
 }
 
-async function imageContentBlock(image) {
+async function prepareImageBlob(blob, settings) {
+  const maxWidth = Number(settings.downscaleWidth) || DEFAULT_DOWNSCALE_WIDTH;
+  const maxHeight = Number(settings.downscaleHeight) || DEFAULT_DOWNSCALE_HEIGHT;
+  const bitmap = await createImageBitmap(blob);
+  const scale = settings.downscaleImages ? Math.min(1, maxWidth / bitmap.width, maxHeight / bitmap.height) : 1;
+  const width = Math.max(1, Math.round(bitmap.width * scale));
+  const height = Math.max(1, Math.round(bitmap.height * scale));
+
+  if (scale === 1) {
+    const result = {
+      blob,
+      width: bitmap.width,
+      height: bitmap.height,
+      downscaled: false
+    };
+    bitmap.close();
+    return result;
+  }
+
+  const canvas = typeof OffscreenCanvas === "function"
+    ? new OffscreenCanvas(width, height)
+    : document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext("2d");
+  context.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close();
+  const outputType = blob.type === "image/png" ? "image/png" : "image/webp";
+  if (typeof canvas.convertToBlob === "function") {
+    const resizedBlob = await canvas.convertToBlob({ type: outputType, quality: 0.86 });
+    return {
+      blob: resizedBlob,
+      width,
+      height,
+      downscaled: true
+    };
+  }
+  const resizedBlob = await new Promise((resolve, reject) => {
+    canvas.toBlob((resizedBlob) => {
+      if (resizedBlob) {
+        resolve(resizedBlob);
+      } else {
+        reject(new Error("Could not downscale selected image."));
+      }
+    }, outputType, 0.86);
+  });
+  return {
+    blob: resizedBlob,
+    width,
+    height,
+    downscaled: true
+  };
+}
+
+async function imageContentBlock(image, settings) {
   const response = await fetch(image.url);
   if (!response.ok) {
     throw new Error(`Could not fetch selected image: HTTP ${response.status}`);
   }
-  const blob = await response.blob();
+  const originalBlob = await response.blob();
+  const prepared = await prepareImageBlob(originalBlob, settings);
+  const mediaType = mediaTypeForImage(image, prepared.blob);
   return {
-    type: "image",
-    source: {
-      type: "base64",
-      media_type: mediaTypeForImage(image, blob),
-      data: await blobToBase64(blob)
+    contentBlock: {
+      type: "image",
+      source: {
+        type: "base64",
+        media_type: mediaType,
+        data: await blobToBase64(prepared.blob)
+      }
+    },
+    sentImage: {
+      ...image,
+      original_width: image.width || null,
+      original_height: image.height || null,
+      sent_width: prepared.width,
+      sent_height: prepared.height,
+      sent_media_type: mediaType,
+      sent_bytes: prepared.blob.size,
+      downscaled: prepared.downscaled
     }
   };
 }
 
-async function buildClaudeRequest(data) {
+async function buildClaudeRequest(data, settings) {
   const images = selectedImages();
   const content = [];
+  const sentImages = [];
 
   for (const image of images) {
-    content.push(await imageContentBlock(image));
+    const preparedImage = await imageContentBlock(image, settings);
+    content.push(preparedImage.contentBlock);
+    sentImages.push(preparedImage.sentImage);
   }
 
   content.push({
     type: "text",
-    text: appraisalUserText(data, images, promptPreview.value)
+    text: appraisalUserText(data, sentImages, promptPreview.value)
   });
 
   return {
@@ -606,7 +682,7 @@ submitAppraisalButton.addEventListener("click", async () => {
     currentSettings.systemPrompt = promptPreview.value;
     await saveSettings(currentSettings);
     responseStatus.textContent = "Preparing selected images...";
-    const requestBody = await buildClaudeRequest(lastCapture);
+    const requestBody = await buildClaudeRequest(lastCapture, currentSettings);
     responseStatus.textContent = "Streaming response...";
     await streamClaudeResponse(requestBody, currentSettings);
     await saveAppraisalHistoryEntry({
@@ -619,6 +695,9 @@ submitAppraisalButton.addEventListener("click", async () => {
       effortLevel: effortLevelSelect.value,
       prompt: promptPreview.value,
       imageCount: selectedImages().length,
+      downscaleImages: currentSettings.downscaleImages,
+      downscaleWidth: currentSettings.downscaleWidth,
+      downscaleHeight: currentSettings.downscaleHeight,
       responseText: responseOutput.textContent
     });
     responseStatus.textContent = "Response complete.";

@@ -47,6 +47,24 @@
       </section>
 
       <section>
+        <label class="checkboxLabel" for="downscaleImages">
+          <input id="downscaleImages" type="checkbox">
+          Downscale images before sending to Claude
+        </label>
+        <div class="resolutionGrid">
+          <div>
+            <label class="secondaryLabel" for="downscaleWidth">Width</label>
+            <input id="downscaleWidth" type="number" min="64" max="8000" step="1">
+          </div>
+          <div>
+            <label class="secondaryLabel" for="downscaleHeight">Height</label>
+            <input id="downscaleHeight" type="number" min="64" max="8000" step="1">
+          </div>
+        </div>
+        <p class="fieldHelp">Default is 800x600. Images are scaled to fit within the selected box while preserving aspect ratio.</p>
+      </section>
+
+      <section>
         <label for="systemPrompt">System prompt</label>
         <textarea id="systemPrompt" spellcheck="true"></textarea>
       </section>

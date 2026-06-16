@@ -33,6 +33,7 @@ The settings page lets you:
 - Load available models into the model selector.
 - Select a model or enter a custom model ID.
 - Select a thinking effort level for supported Claude models.
+- Optionally downscale images before sending them to Claude.
 - Edit the default prompt used for renovation/appraisal workflows.
 
 If an effort level is selected, renovation/appraisal API calls should include
@@ -43,6 +44,10 @@ selected model.
 The API key is stored with `chrome.storage.sync`, which is convenient for a
 local extension but not a hardened secret store. Do not share exported browser
 profiles or extension storage.
+
+Image downscaling is optional and defaults to fitting images within 800x600
+when enabled. Downscaling preserves aspect ratio and happens in the extension
+before images are encoded for Claude.
 
 The JSON includes normalized listing fields when found, the current page URL,
 metadata, and discovered listing image URLs. The extension does not export raw

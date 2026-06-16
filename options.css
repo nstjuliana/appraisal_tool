@@ -72,6 +72,19 @@ label {
   text-transform: uppercase;
 }
 
+.checkboxLabel {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.resolutionGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
 input,
 select,
 textarea {
@@ -87,6 +100,17 @@ input,
 select {
   height: 38px;
   padding: 0 10px;
+}
+
+.checkboxLabel input {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+}
+
+input:disabled {
+  color: #8a95a3;
+  background: #e8edf2;
 }
 
 textarea {

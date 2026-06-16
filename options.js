@@ -6,6 +6,9 @@ const apiKeyStatus = document.getElementById("apiKeyStatus");
 const modelSelect = document.getElementById("modelSelect");
 const customModelInput = document.getElementById("customModel");
 const effortLevelSelect = document.getElementById("effortLevel");
+const downscaleImagesInput = document.getElementById("downscaleImages");
+const downscaleWidthInput = document.getElementById("downscaleWidth");
+const downscaleHeightInput = document.getElementById("downscaleHeight");
 const systemPromptInput = document.getElementById("systemPrompt");
 const saveButton = document.getElementById("saveButton");
 const resetPromptButton = document.getElementById("resetPromptButton");
@@ -68,11 +71,20 @@ function selectedModel() {
   return customModelInput.value.trim() || modelSelect.value || DEFAULT_MODEL;
 }
 
+function updateDownscaleInputs() {
+  const enabled = downscaleImagesInput.checked;
+  downscaleWidthInput.disabled = !enabled;
+  downscaleHeightInput.disabled = !enabled;
+}
+
 async function saveFromForm() {
   await saveSettings({
     apiKey: apiKeyInput.value.trim(),
     model: selectedModel(),
     effortLevel: effortLevelSelect.value,
+    downscaleImages: downscaleImagesInput.checked,
+    downscaleWidth: downscaleWidthInput.valueAsNumber || DEFAULT_DOWNSCALE_WIDTH,
+    downscaleHeight: downscaleHeightInput.valueAsNumber || DEFAULT_DOWNSCALE_HEIGHT,
     systemPrompt: systemPromptInput.value.trim() || DEFAULT_SYSTEM_PROMPT
   });
 }
@@ -148,9 +160,15 @@ resetPromptButton.addEventListener("click", () => {
   setStatus("Prompt reset. Save settings to keep this prompt.");
 });
 
+downscaleImagesInput.addEventListener("change", updateDownscaleInputs);
+
 getSettings().then((settings) => {
   apiKeyInput.value = settings.apiKey;
   systemPromptInput.value = settings.systemPrompt;
   effortLevelSelect.value = settings.effortLevel || DEFAULT_EFFORT_LEVEL;
+  downscaleImagesInput.checked = settings.downscaleImages;
+  downscaleWidthInput.value = settings.downscaleWidth || DEFAULT_DOWNSCALE_WIDTH;
+  downscaleHeightInput.value = settings.downscaleHeight || DEFAULT_DOWNSCALE_HEIGHT;
+  updateDownscaleInputs();
   populateModels(FALLBACK_MODELS, settings.model, false);
 });
