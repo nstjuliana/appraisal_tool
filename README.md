@@ -74,3 +74,6 @@ listing JSON appended as context.
 
 Completed appraisal responses are saved to `chrome.storage.local` and are
 available from **History** on the main popup screen, grouped by listing address.
+The response screen also supports follow-up chat with the selected Claude model.
+Saved history entries preserve the prompt, listing context, selected image
+metadata, and chat turns so historical appraisals can be reopened and continued.

@@ -28,6 +28,9 @@ const promptPreview = document.getElementById("promptPreview");
 const submitAppraisalButton = document.getElementById("submitAppraisalButton");
 const responseStatus = document.getElementById("responseStatus");
 const responseOutput = document.getElementById("responseOutput");
+const chatForm = document.getElementById("chatForm");
+const chatInput = document.getElementById("chatInput");
+const sendChatButton = document.getElementById("sendChatButton");
 const historyStatus = document.getElementById("historyStatus");
 const historyList = document.getElementById("historyList");
 const historyDetailStatus = document.getElementById("historyDetailStatus");
@@ -40,6 +43,8 @@ let selectedImageIds = new Set();
 let imageItemsById = new Map();
 let imageCheckboxesById = new Map();
 let currentSettings = null;
+let activeChatSession = null;
+let responseBackTarget = "appraise";
 
 async function getActiveTab() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -451,8 +456,7 @@ async function imageContentBlock(image, settings) {
   };
 }
 
-async function buildClaudeRequest(data, settings) {
-  const images = selectedImages();
+async function buildInitialUserContent(data, settings, userPrompt, images = selectedImages()) {
   const content = [];
   const sentImages = [];
 
@@ -464,24 +468,23 @@ async function buildClaudeRequest(data, settings) {
 
   content.push({
     type: "text",
-    text: appraisalUserText(data, sentImages, promptPreview.value)
+    text: appraisalUserText(data, sentImages, userPrompt)
   });
 
+  return { content, sentImages };
+}
+
+function buildClaudeRequest(messages, settings) {
   return {
-    ...anthropicThinkingConfig(effortLevelSelect.value),
-    model: modelSelect.value,
+    ...anthropicThinkingConfig(settings.effortLevel),
+    model: settings.model,
     max_tokens: 4096,
     stream: true,
-    messages: [
-      {
-        role: "user",
-        content
-      }
-    ]
+    messages
   };
 }
 
-async function streamClaudeResponse(requestBody, settings) {
+async function streamClaudeResponse(requestBody, settings, outputElement = responseOutput) {
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -502,6 +505,7 @@ async function streamClaudeResponse(requestBody, settings) {
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
+  let generatedText = "";
 
   while (true) {
     const { done, value } = await reader.read();
@@ -525,15 +529,19 @@ async function streamClaudeResponse(requestBody, settings) {
         const event = JSON.parse(data);
         const delta = event.delta;
         if (delta?.type === "text_delta" && delta.text) {
-          responseOutput.textContent += delta.text;
+          generatedText += delta.text;
+          outputElement.textContent += delta.text;
         } else if (event.type === "error") {
-          responseOutput.textContent += `\n\n[Error] ${event.error?.message || "Stream error"}`;
+          const errorText = `\n\n[Error] ${event.error?.message || "Stream error"}`;
+          generatedText += errorText;
+          outputElement.textContent += errorText;
         }
       } catch {
         // Ignore malformed keepalive chunks.
       }
     });
   }
+  return generatedText;
 }
 
 function formatDate(value) {
@@ -558,6 +566,81 @@ function groupHistoryByAddress(history) {
     groups.get(key).push(entry);
     return groups;
   }, new Map());
+}
+
+function sessionSettingsFromEntry(entry, apiKey = "") {
+  return {
+    apiKey,
+    model: entry.model || DEFAULT_MODEL,
+    effortLevel: entry.effortLevel || DEFAULT_EFFORT_LEVEL,
+    downscaleImages: Boolean(entry.downscaleImages),
+    downscaleWidth: entry.downscaleWidth || DEFAULT_DOWNSCALE_WIDTH,
+    downscaleHeight: entry.downscaleHeight || DEFAULT_DOWNSCALE_HEIGHT
+  };
+}
+
+function renderChatTranscript(session) {
+  const parts = [];
+  if (session.responseText) {
+    parts.push(session.responseText);
+  }
+  (session.chatTurns || []).forEach((turn) => {
+    parts.push(`You:\n${turn.user}`);
+    parts.push(`Claude:\n${turn.assistant}`);
+  });
+  responseOutput.textContent = parts.join("\n\n");
+}
+
+async function createActiveSessionFromHistory(entry) {
+  const settings = await getSettings();
+  const sessionSettings = sessionSettingsFromEntry(entry, settings.apiKey);
+  const session = {
+    id: entry.id,
+    address: entry.address,
+    settings: sessionSettings,
+    listingData: entry.listingData || null,
+    selectedImages: entry.selectedImages || [],
+    prompt: entry.prompt || "",
+    responseText: entry.responseText || "",
+    chatTurns: entry.chatTurns || [],
+    messages: []
+  };
+
+  if (session.listingData) {
+    responseStatus.textContent = "Preparing saved context...";
+    const initial = await buildInitialUserContent(
+      session.listingData,
+      sessionSettings,
+      session.prompt,
+      session.selectedImages
+    );
+    session.messages.push({ role: "user", content: initial.content });
+  } else {
+    session.messages.push({
+      role: "user",
+      content: session.prompt || "Continue discussing this saved appraisal."
+    });
+  }
+
+  session.messages.push({ role: "assistant", content: session.responseText });
+  session.chatTurns.forEach((turn) => {
+    session.messages.push({ role: "user", content: turn.user });
+    session.messages.push({ role: "assistant", content: turn.assistant });
+  });
+  return session;
+}
+
+async function persistActiveChatSession() {
+  if (!activeChatSession?.id) {
+    return;
+  }
+  await updateAppraisalHistoryEntry(activeChatSession.id, {
+    responseText: activeChatSession.responseText,
+    chatTurns: activeChatSession.chatTurns,
+    listingData: activeChatSession.listingData,
+    selectedImages: activeChatSession.selectedImages,
+    prompt: activeChatSession.prompt
+  });
 }
 
 async function renderHistory() {
@@ -586,10 +669,39 @@ async function renderHistory() {
       button.className = "historyItem";
       button.type = "button";
       button.innerHTML = `<span>${formatDate(entry.createdAt)}</span><strong>${entry.model}</strong>`;
-      button.addEventListener("click", () => {
-        historyDetailStatus.textContent = `${address} • ${formatDate(entry.createdAt)} • ${entry.model}`;
-        historyDetailOutput.textContent = entry.responseText || "";
+      button.addEventListener("click", async () => {
+        responseBackTarget = "history";
+        responseStatus.textContent = `${address} • ${formatDate(entry.createdAt)} • ${entry.model}`;
+        responseOutput.textContent = "Loading saved conversation...";
         showHistoryDetailScreen();
+        try {
+          activeChatSession = await createActiveSessionFromHistory(entry);
+        } catch (error) {
+          activeChatSession = {
+            id: entry.id,
+            address: entry.address,
+            settings: sessionSettingsFromEntry(entry, (await getSettings()).apiKey),
+            listingData: entry.listingData || null,
+            selectedImages: [],
+            prompt: entry.prompt || "",
+            responseText: entry.responseText || "",
+            chatTurns: entry.chatTurns || [],
+            messages: [
+              { role: "user", content: entry.prompt || "Continue discussing this saved appraisal." },
+              { role: "assistant", content: entry.responseText || "" }
+            ]
+          };
+          activeChatSession.chatTurns.forEach((turn) => {
+            activeChatSession.messages.push({ role: "user", content: turn.user });
+            activeChatSession.messages.push({ role: "assistant", content: turn.assistant });
+          });
+          responseStatus.textContent = `Loaded saved response without image context: ${error.message || error}`;
+        }
+        renderChatTranscript(activeChatSession);
+        if (!responseStatus.textContent.startsWith("Loaded saved response")) {
+          responseStatus.textContent = `${address} • ${formatDate(entry.createdAt)} • ${entry.model}`;
+        }
+        showResponseScreen();
       });
       group.append(button);
     });
@@ -648,8 +760,55 @@ backButton.addEventListener("click", () => {
   showMainScreen();
 });
 
-responseBackButton.addEventListener("click", () => {
-  showAppraiseScreen();
+responseBackButton.addEventListener("click", async () => {
+  if (responseBackTarget === "history") {
+    showHistoryScreen();
+    await renderHistory();
+  } else {
+    showAppraiseScreen();
+  }
+});
+
+chatForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const question = chatInput.value.trim();
+  if (!question) {
+    return;
+  }
+  if (!activeChatSession) {
+    responseStatus.textContent = "No active appraisal chat is loaded.";
+    return;
+  }
+
+  sendChatButton.disabled = true;
+  chatInput.disabled = true;
+  chatInput.value = "";
+  responseOutput.textContent += `${responseOutput.textContent ? "\n\n" : ""}You:\n${question}\n\nClaude:\n`;
+  responseStatus.textContent = "Streaming follow-up...";
+
+  try {
+    const latestSettings = await getSettings();
+    activeChatSession.settings.apiKey = latestSettings.apiKey;
+    if (!activeChatSession.settings.apiKey) {
+      throw new Error("Add an Anthropic API key in Settings first.");
+    }
+
+    activeChatSession.messages.push({ role: "user", content: question });
+    const requestBody = buildClaudeRequest(activeChatSession.messages, activeChatSession.settings);
+    const assistantText = await streamClaudeResponse(requestBody, activeChatSession.settings);
+    activeChatSession.messages.push({ role: "assistant", content: assistantText });
+    activeChatSession.chatTurns.push({ user: question, assistant: assistantText, createdAt: new Date().toISOString() });
+    await persistActiveChatSession();
+    responseStatus.textContent = "Follow-up complete.";
+  } catch (error) {
+    responseStatus.textContent = "Follow-up failed.";
+    responseOutput.textContent += `${responseOutput.textContent.endsWith("\n") ? "" : "\n"}${error.message || String(error)}`;
+    activeChatSession.messages.pop();
+  } finally {
+    chatInput.disabled = false;
+    sendChatButton.disabled = false;
+    chatInput.focus();
+  }
 });
 
 historyBackButton.addEventListener("click", () => {
@@ -672,6 +831,7 @@ submitAppraisalButton.addEventListener("click", async () => {
   }
 
   submitAppraisalButton.disabled = true;
+  responseBackTarget = "appraise";
   responseOutput.textContent = "";
   responseStatus.textContent = "Streaming response...";
   showResponseScreen();
@@ -682,10 +842,12 @@ submitAppraisalButton.addEventListener("click", async () => {
     currentSettings.systemPrompt = promptPreview.value;
     await saveSettings(currentSettings);
     responseStatus.textContent = "Preparing selected images...";
-    const requestBody = await buildClaudeRequest(lastCapture, currentSettings);
+    const initial = await buildInitialUserContent(lastCapture, currentSettings, promptPreview.value);
+    const messages = [{ role: "user", content: initial.content }];
+    const requestBody = buildClaudeRequest(messages, currentSettings);
     responseStatus.textContent = "Streaming response...";
-    await streamClaudeResponse(requestBody, currentSettings);
-    await saveAppraisalHistoryEntry({
+    const assistantText = await streamClaudeResponse(requestBody, currentSettings);
+    const historyEntry = {
       id: crypto.randomUUID(),
       createdAt: new Date().toISOString(),
       address: preferredAddress(lastCapture),
@@ -695,11 +857,27 @@ submitAppraisalButton.addEventListener("click", async () => {
       effortLevel: effortLevelSelect.value,
       prompt: promptPreview.value,
       imageCount: selectedImages().length,
+      listingData: lastCapture,
+      selectedImages: initial.sentImages,
       downscaleImages: currentSettings.downscaleImages,
       downscaleWidth: currentSettings.downscaleWidth,
       downscaleHeight: currentSettings.downscaleHeight,
-      responseText: responseOutput.textContent
-    });
+      responseText: assistantText,
+      chatTurns: []
+    };
+    messages.push({ role: "assistant", content: assistantText });
+    activeChatSession = {
+      id: historyEntry.id,
+      address: historyEntry.address,
+      settings: { ...currentSettings },
+      listingData: lastCapture,
+      selectedImages: initial.sentImages,
+      prompt: promptPreview.value,
+      responseText: assistantText,
+      chatTurns: [],
+      messages
+    };
+    await saveAppraisalHistoryEntry(historyEntry);
     responseStatus.textContent = "Response complete.";
   } catch (error) {
     responseStatus.textContent = "Request failed.";

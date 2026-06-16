@@ -94,6 +94,17 @@ async function saveAppraisalHistoryEntry(entry) {
   return nextHistory;
 }
 
+async function updateAppraisalHistoryEntry(entryId, updates) {
+  const history = await getAppraisalHistory();
+  const nextHistory = history.map((entry) => (
+    entry.id === entryId
+      ? { ...entry, ...updates, updatedAt: new Date().toISOString() }
+      : entry
+  ));
+  await localStorageSet({ appraisalHistory: nextHistory });
+  return nextHistory;
+}
+
 function anthropicThinkingConfig(effortLevel) {
   if (!effortLevel || effortLevel === "default") {
     return {};

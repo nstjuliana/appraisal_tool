@@ -270,6 +270,22 @@ textarea {
   font: 14px/1.62 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
+.chatForm {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid #d8e0e8;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.chatForm textarea {
+  min-height: 76px;
+}
+
+.chatForm button {
+  margin-top: 8px;
+}
+
 .historyList {
   display: grid;
   gap: 12px;
